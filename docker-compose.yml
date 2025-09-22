@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: car-rental-db
+    restart: always
+    environment:
+      MYSQL_DATABASE: lms_backend_db
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: lmsuser
+      MYSQL_PASSWORD: lmspass
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - car-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: car-rental-backend
+    restart: always
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/lms_backend_db
+      SPRING_DATASOURCE_USERNAME: lmsuser
+      SPRING_DATASOURCE_PASSWORD: lmspass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      - db
+    ports:
+      - "8082:8080"
+    networks:
+      - car-net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: car-rental-frontend
+    restart: always
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    networks:
+      - car-net
+
+  nginx:
+    image: nginx:latest
+    container_name: car-rental-nginx
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+    ports:
+      - "80:80"
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - car-net
+
+volumes:
+  db_data:
+
+networks:
+  car-net:
+    driver: bridge
